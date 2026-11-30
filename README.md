@@ -118,3 +118,15 @@ your option, any later version. See `COPYING` for details.
 ## Author
 
 The initramfs-admin-grub-menu Debian package was created by m4dm4x1337.
+
+## Donations 🥺
+
+❤️ Please donate ❤️
+
+![QR code for donations](https://raw.githubusercontent.com/m4dm4x1337/tor-router-gnome/master/tor-router-gnome/usr/share/pixmaps/tor-router-gnome-donation.png)
+
+This project is open source and maintained in the author's spare time. If it is
+useful to you, please consider supporting its continued development with a
+donation. Thank you!
+
+[bitcoin:bc1q9ha0l0tt7dghcpgext8jppejandefeshcukpxx](bitcoin:bc1q9ha0l0tt7dghcpgext8jppejandefeshcukpxx)
