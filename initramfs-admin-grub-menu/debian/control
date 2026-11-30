@@ -1,0 +1,16 @@
+Source: initramfs-admin-grub-menu
+Section: admin
+Priority: optional
+Maintainer: m4dm4x1337 <madmax@example.invalid>
+Build-Depends: debhelper-compat (= 11)
+Standards-Version: 4.7.2
+
+Package: initramfs-admin-grub-menu
+Architecture: all
+Depends: ${misc:Depends}, grub-common | grub2-common, initramfs-admin
+Homepage: https://github.com/m4dm4x1337/initramfs-admin-grub-menu
+Description: GRUB menu entries for initramfs-admin and rescue boot modes
+ This package extends the advanced GRUB menu with entries for starting
+ initramfs-admin and several systemd recovery modes. It preserves the original
+ distribution-provided GRUB generator through dpkg-divert and reapplies the
+ changes when that generator is updated.

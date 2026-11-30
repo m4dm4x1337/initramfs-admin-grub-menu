@@ -1,0 +1,58 @@
+#!/bin/sh
+
+set -e
+
+DATA_DIR=/var/lib/initramfs-admin-grub-menu
+TARGET_FILE=/etc/grub.d/10_linux
+DIVERT_FILE=$DATA_DIR/10_linux.distrib
+TITLE_PATTERN=$(cat <<'EOF'
+	  recovery)
+	      title="$(gettext_printf "%s, with Linux %s (%s)" "${os}" "${version}" "$(gettext "${GRUB_RECOVERY_TITLE}")")" ;;
+EOF
+)
+RECOVERY_PATTERN=$(cat <<'EOF'
+    linux_entry "${OS}" "${version}" recovery \
+                "${GRUB_CMDLINE_LINUX_RECOVERY} ${GRUB_CMDLINE_LINUX}"
+EOF
+)
+
+has_expected_title_entry() { # $1 = filepath
+
+  [ -f "$1" ] || return 1
+  printf '%s' "$TITLE_PATTERN" | grep --fixed-strings --quiet --file=- "$1"
+
+}
+
+has_expected_recovery_entry() { # $1 = filepath
+
+  [ -f "$1" ] || return 1
+  printf '%s' "$RECOVERY_PATTERN" | grep --fixed-strings --quiet --file=- "$1"
+
+}
+
+assert_preinstall_state_is_supported() {
+
+  if { has_expected_title_entry "$TARGET_FILE" && has_expected_recovery_entry "$TARGET_FILE"; } || [ -f "$DIVERT_FILE" ]; then
+    :
+  else
+    echo "The expected title and recovery menu entries were not found in '$TARGET_FILE' and '$DIVERT_FILE' does not exist" >&2
+    exit 1
+  fi
+
+}
+
+case "$1" in
+  install|upgrade)
+    assert_preinstall_state_is_supported
+  ;;
+  abort-upgrade)
+  ;;
+  *)
+    echo "preinst called with unknown argument \`$1'" >&2
+    exit 1
+  ;;
+esac
+
+#DEBHELPER#
+
+exit 0

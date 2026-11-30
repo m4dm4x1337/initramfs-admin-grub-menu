@@ -1,0 +1,182 @@
+#!/bin/sh
+
+set -e
+
+DATA_DIR=/var/lib/initramfs-admin-grub-menu
+TARGET_FILE=/etc/grub.d/10_linux
+DIVERT_FILE=$DATA_DIR/10_linux.distrib
+TITLE_PATTERN=$(cat <<'EOF'
+	  recovery)
+	      title="$(gettext_printf "%s, with Linux %s (%s)" "${os}" "${version}" "$(gettext "${GRUB_RECOVERY_TITLE}")")" ;;
+EOF
+)
+RECOVERY_PATTERN=$(cat <<'EOF'
+    linux_entry "${OS}" "${version}" recovery \
+                "${GRUB_CMDLINE_LINUX_RECOVERY} ${GRUB_CMDLINE_LINUX}"
+EOF
+)
+
+escape_pattern() {
+  printf %s "$1" | \
+    sed 's/\S/ \0 /g' | \
+      sed -e 's/[]\/$*.^[]/\\&/g' | \
+        sed --null-data 's/^\s\+//; s/\s\+$//; s/\s\+/\\s*/g'
+}
+
+escape_replace() {
+  printf %s "$1" | \
+    sed -e 's/[\/&]/\\&/g' | \
+      sed --null-data 's/^\s\+//; s/\s\+$//; s/\n/\\n/g'
+}
+
+make_rule() { # $1 = filepath, $2 = new code, $3 = old code
+
+  local filepath="$1"
+  local new_code="$2"
+  local old_code="$3"
+  local pattern=
+  local replace=
+  local recheck=
+  local expr=
+
+  pattern=$(escape_pattern "$old_code")
+  replace=$(escape_replace "$new_code")
+  recheck=$(escape_pattern "$new_code")
+  expr="s/${pattern}/${replace}/"
+
+  if ! grep --quiet --null-data "$pattern" "$filepath"; then
+    echo "Patch not possible for '$filepath'" >&2
+    exit 1
+  elif ! sed --null-data "$expr" "$filepath" | grep --quiet --null-data "$recheck"; then
+    echo "Patch failed for '$filepath'" >&2
+    exit 1
+  fi
+
+  printf '%s' "$expr"
+}
+
+assert_expected_entries_exist() {
+
+  if [ ! -f "$DIVERT_FILE" ]; then
+    echo "Missing diverted grub file '$DIVERT_FILE'" >&2
+    exit 1
+  elif ! printf '%s' "$TITLE_PATTERN" | grep --fixed-strings --quiet --file=- "$DIVERT_FILE"; then
+    echo "The expected title entry was not found in '$DIVERT_FILE'" >&2
+    exit 1
+  elif ! printf '%s' "$RECOVERY_PATTERN" | grep --fixed-strings --quiet --file=- "$DIVERT_FILE"; then
+    echo "The expected recovery menu entry was not found in '$DIVERT_FILE'" >&2
+    exit 1
+  fi
+
+}
+
+patch_target_file() {
+
+  local old_code_1=
+  local new_code_1=
+  local old_code_2=
+  local new_code_2=
+  local rule1=
+  local rule2=
+  local rules=
+
+  cp --preserve=mode,timestamps "$DIVERT_FILE" "$TARGET_FILE"
+
+  old_code_1=$(cat <<'EOF'
+	  recovery)
+	      title="$(gettext_printf "%s, with Linux %s (%s)" "${os}" "${version}" "$(gettext "${GRUB_RECOVERY_TITLE}")")" ;;
+EOF
+)
+
+  new_code_1=$(cat <<'EOF'
+	  recovery)
+	      title="$(gettext_printf "%s, with Linux %s (%s)" "${os}" "${version}" "$(gettext "${GRUB_RECOVERY_TITLE}")")" ;;
+	  server)
+	      title="$(gettext_printf "%s, with Linux %s (%s)" "${os}" "${version}" "$(gettext "server mode")")" ;;
+	  initramfs-admin)
+	      title="$(gettext_printf "%s, with Linux %s (%s)" "${os}" "${version}" "$(gettext "initramfs-admin mode")")" ;;
+	  rescue)
+	      title="$(gettext_printf "%s, with Linux %s (%s)" "${os}" "${version}" "$(gettext "rescue mode")")" ;;
+	  emergency)
+	      title="$(gettext_printf "%s, with Linux %s (%s)" "${os}" "${version}" "$(gettext "emergency mode")")" ;;
+EOF
+)
+
+  old_code_2=$(cat <<'EOF'
+    linux_entry "${OS}" "${version}" recovery \
+                "${GRUB_CMDLINE_LINUX_RECOVERY} ${GRUB_CMDLINE_LINUX}"
+EOF
+)
+
+  new_code_2=$(cat <<'EOF'
+    linux_entry "${OS}" "${version}" server \
+                "${GRUB_CMDLINE_LINUX} quiet noplymouth nosplash systemd.unit=multi-user.target"
+    linux_entry "${OS}" "${version}" initramfs-admin \
+                "${GRUB_CMDLINE_LINUX} quiet noplymouth nosplash initramfs-admin=yes"
+    linux_entry "${OS}" "${version}" recovery \
+                "${GRUB_CMDLINE_LINUX} debug noplymouth nosplash ${GRUB_CMDLINE_LINUX_RECOVERY}"
+    linux_entry "${OS}" "${version}" rescue \
+                "${GRUB_CMDLINE_LINUX} debug noplymouth nosplash systemd.unit=rescue.target"
+    linux_entry "${OS}" "${version}" emergency \
+                "${GRUB_CMDLINE_LINUX} debug noplymouth nosplash systemd.unit=emergency.target"
+EOF
+)
+
+  rule1=$(make_rule "$TARGET_FILE" "$new_code_1" "$old_code_1")
+  rule2=$(make_rule "$TARGET_FILE" "$new_code_2" "$old_code_2")
+  rules="$rule1;$rule2"
+
+  if ! sed --null-data --in-place "$rules" "$TARGET_FILE"; then
+    echo "Failed to patch '$TARGET_FILE'" >&2
+    exit 1
+  elif ! grep --quiet --null-data "$(escape_pattern "$new_code_1")" "$TARGET_FILE"; then
+    echo "Failed to verify patched grub file '$TARGET_FILE'" >&2
+    exit 1
+  elif ! grep --quiet --null-data "$(escape_pattern "$new_code_2")" "$TARGET_FILE"; then
+    echo "Failed to verify patched grub file '$TARGET_FILE'" >&2
+    exit 1
+  fi
+
+  touch --reference="$DIVERT_FILE" "$TARGET_FILE"
+
+}
+
+do_update_grub() {
+
+  if command -v update-grub >/dev/null 2>&1; then
+    update-grub
+  fi
+
+}
+
+do_configure() {
+
+  if [ ! -d "$DATA_DIR" ]; then
+    mkdir -p "$DATA_DIR"
+  fi
+
+  if [ "$DIVERT_FILE" != "$(dpkg-divert --package initramfs-admin-grub-menu --truename "$TARGET_FILE")" ]; then
+    dpkg-divert --package initramfs-admin-grub-menu --add --rename --divert "$DIVERT_FILE" "$TARGET_FILE"
+  fi
+
+  assert_expected_entries_exist
+  patch_target_file
+  do_update_grub
+
+}
+
+case "${1}" in
+  configure|triggered)
+    do_configure
+  ;;
+  abort-upgrade|abort-remove|abort-deconfigure)
+  ;;
+  *)
+    echo "postinst called with unknown argument \`${1}'" >&2
+    exit 1
+  ;;
+esac
+
+#DEBHELPER#
+
+exit 0

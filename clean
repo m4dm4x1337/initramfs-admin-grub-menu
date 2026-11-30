@@ -1,0 +1,14 @@
+#!/bin/sh
+
+set -e
+
+rm -rf \
+  initramfs-admin-grub-menu_*_* \
+  initramfs-admin-grub-menu_*.dsc \
+  initramfs-admin-grub-menu_*.tar.* \
+  initramfs-admin-grub-menu/debian/files \
+  initramfs-admin-grub-menu/debian/initramfs-admin-grub-menu/ \
+  initramfs-admin-grub-menu/debian/initramfs-admin-grub-menu.substvars \
+  initramfs-admin-grub-menu/debian/initramfs-admin-grub-menu.debhelper.log \
+  initramfs-admin-grub-menu/debian/debhelper-build-stamp \
+  initramfs-admin-grub-menu/debian/.debhelper/

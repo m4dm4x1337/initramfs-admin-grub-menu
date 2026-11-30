@@ -1,0 +1,46 @@
+#!/bin/sh
+
+set -e
+
+DATA_DIR=/var/lib/initramfs-admin-grub-menu
+TARGET_FILE=/etc/grub.d/10_linux
+DIVERT_FILE=$DATA_DIR/10_linux.distrib
+
+do_update_grub() {
+
+  if command -v update-grub >/dev/null 2>&1; then
+    update-grub
+  fi
+
+}
+
+do_remove() {
+
+  if [ "$DIVERT_FILE" = "$(dpkg-divert --package initramfs-admin-grub-menu --truename "$TARGET_FILE")" ]; then
+
+    rm --force "$TARGET_FILE"
+
+    dpkg-divert --package initramfs-admin-grub-menu --remove --rename --divert "$DIVERT_FILE" "$TARGET_FILE"
+
+  fi
+
+  rmdir --ignore-fail-on-non-empty "$DATA_DIR" || true
+  do_update_grub
+
+}
+
+case "${1}" in
+  remove|disappear)
+    do_remove
+  ;;
+  purge|upgrade|failed-upgrade|abort-install|abort-upgrade|abort-remove|abort-deconfigure)
+  ;;
+  *)
+    echo "postrm called with unknown argument \`${1}'" >&2
+    exit 1
+  ;;
+esac
+
+#DEBHELPER#
+
+exit 0
