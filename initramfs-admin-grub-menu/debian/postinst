@@ -15,6 +15,14 @@ RECOVERY_PATTERN=$(cat <<'EOF'
                 "${GRUB_CMDLINE_LINUX_RECOVERY} ${GRUB_CMDLINE_LINUX}"
 EOF
 )
+QUIET_BOOT_0=$(cat <<'EOF'
+quiet_boot="0"
+EOF
+)
+QUIET_BOOT_1=$(cat <<'EOF'
+quiet_boot="1"
+EOF
+)
 
 escape_pattern() {
   printf %s "$1" | \
@@ -44,7 +52,9 @@ make_rule() { # $1 = filepath, $2 = new code, $3 = old code
   recheck=$(escape_pattern "$new_code")
   expr="s/${pattern}/${replace}/"
 
-  if ! grep --quiet --null-data "$pattern" "$filepath"; then
+  if grep --quiet --null-data "$recheck" "$filepath"; then
+    return 0
+  elif ! grep --quiet --null-data "$pattern" "$filepath"; then
     echo "Patch not possible for '$filepath'" >&2
     exit 1
   elif ! sed --null-data "$expr" "$filepath" | grep --quiet --null-data "$recheck"; then
@@ -53,6 +63,13 @@ make_rule() { # $1 = filepath, $2 = new code, $3 = old code
   fi
 
   printf '%s' "$expr"
+}
+
+has_expected_quiet_boot_entry() { # $1 = filepath
+
+  [ -f "$1" ] || return 1
+  printf '%s\n' "$QUIET_BOOT_0" "$QUIET_BOOT_1" | grep --fixed-strings --line-regexp --quiet --file=- "$1"
+
 }
 
 assert_expected_entries_exist() {
@@ -66,6 +83,9 @@ assert_expected_entries_exist() {
   elif ! printf '%s' "$RECOVERY_PATTERN" | grep --fixed-strings --quiet --file=- "$DIVERT_FILE"; then
     echo "The expected recovery menu entry was not found in '$DIVERT_FILE'" >&2
     exit 1
+  elif ! has_expected_quiet_boot_entry "$DIVERT_FILE"; then
+    echo "The expected quiet_boot entry was not found in '$DIVERT_FILE'" >&2
+    exit 1
   fi
 
 }
@@ -76,8 +96,11 @@ patch_target_file() {
   local new_code_1=
   local old_code_2=
   local new_code_2=
+  local old_code_3=
+  local new_code_3=
   local rule1=
   local rule2=
+  local rule3=
   local rules=
 
   cp --preserve=mode,timestamps "$DIVERT_FILE" "$TARGET_FILE"
@@ -122,9 +145,20 @@ EOF
 EOF
 )
 
+  old_code_3=$(cat <<'EOF'
+quiet_boot="1"
+EOF
+)
+
+  new_code_3=$(cat <<'EOF'
+quiet_boot="0"
+EOF
+)
+
   rule1=$(make_rule "$TARGET_FILE" "$new_code_1" "$old_code_1")
   rule2=$(make_rule "$TARGET_FILE" "$new_code_2" "$old_code_2")
-  rules="$rule1;$rule2"
+  rule3=$(make_rule "$TARGET_FILE" "$new_code_3" "$old_code_3")
+  rules="$rule1;$rule2;$rule3"
 
   if ! sed --null-data --in-place "$rules" "$TARGET_FILE"; then
     echo "Failed to patch '$TARGET_FILE'" >&2
@@ -134,6 +168,9 @@ EOF
     exit 1
   elif ! grep --quiet --null-data "$(escape_pattern "$new_code_2")" "$TARGET_FILE"; then
     echo "Failed to verify patched grub file '$TARGET_FILE'" >&2
+    exit 1
+  elif ! grep --quiet --null-data "$(escape_pattern "$new_code_3")" "$TARGET_FILE"; then
+    echo "Failed to verify verbose grub output in '$TARGET_FILE'" >&2
     exit 1
   fi
 

@@ -30,6 +30,10 @@ The package adds these entries for every detected Linux kernel:
 The entries are placed alongside the normal kernel entries in GRUB's advanced
 menu. They do not change the default boot entry.
 
+The package also keeps GRUB's kernel and initial ramdisk loading messages
+enabled. These messages make early boot progress and failures visible before
+the kernel takes control.
+
 ## How It Works
 
 Debian and Ubuntu generate Linux boot entries with `/etc/grub.d/10_linux`.
@@ -43,9 +47,11 @@ The package uses `dpkg-divert` to preserve the distribution-provided file as:
 ```
 
 It creates the active `/etc/grub.d/10_linux` from that original file and then
-applies two narrowly scoped, whitespace-tolerant substitutions. Installation
+applies three narrowly scoped, whitespace-tolerant substitutions. Installation
 aborts instead of modifying the file if the expected GRUB code cannot be found
-or the resulting patch cannot be verified.
+or the resulting patch cannot be verified. The third substitution sets
+`quiet_boot="0"`, which emits the `Loading Linux ...` and
+`Loading initial ramdisk ...` messages in generated boot entries.
 
 A dpkg file trigger reapplies the patch when a GRUB package updates
 `/etc/grub.d/10_linux`. Installation, triggered updates, and removal run
@@ -82,7 +88,7 @@ Install `initramfs-admin` first. Then download this package and install it from
 a root shell:
 
 ```bash
-apt-get install ./initramfs-admin-grub-menu_1.0_all.deb
+apt-get install ./initramfs-admin-grub-menu_1.2_all.deb
 ```
 
 Package installation patches the GRUB generator and runs `update-grub`

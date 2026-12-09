@@ -15,6 +15,14 @@ RECOVERY_PATTERN=$(cat <<'EOF'
                 "${GRUB_CMDLINE_LINUX_RECOVERY} ${GRUB_CMDLINE_LINUX}"
 EOF
 )
+QUIET_BOOT_0=$(cat <<'EOF'
+quiet_boot="0"
+EOF
+)
+QUIET_BOOT_1=$(cat <<'EOF'
+quiet_boot="1"
+EOF
+)
 
 has_expected_title_entry() { # $1 = filepath
 
@@ -30,12 +38,21 @@ has_expected_recovery_entry() { # $1 = filepath
 
 }
 
+has_expected_quiet_boot_entry() { # $1 = filepath
+
+  [ -f "$1" ] || return 1
+  printf '%s\n' "$QUIET_BOOT_0" "$QUIET_BOOT_1" | grep --fixed-strings --line-regexp --quiet --file=- "$1"
+
+}
+
 assert_preinstall_state_is_supported() {
 
-  if { has_expected_title_entry "$TARGET_FILE" && has_expected_recovery_entry "$TARGET_FILE"; } || [ -f "$DIVERT_FILE" ]; then
+  if { has_expected_title_entry "$TARGET_FILE" && \
+       has_expected_recovery_entry "$TARGET_FILE" && \
+       has_expected_quiet_boot_entry "$TARGET_FILE"; } || [ -f "$DIVERT_FILE" ]; then
     :
   else
-    echo "The expected title and recovery menu entries were not found in '$TARGET_FILE' and '$DIVERT_FILE' does not exist" >&2
+    echo "The expected title, recovery, or quiet_boot entry was not found in '$TARGET_FILE' and '$DIVERT_FILE' does not exist" >&2
     exit 1
   fi
 

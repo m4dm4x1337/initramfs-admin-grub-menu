@@ -1,3 +1,12 @@
+initramfs-admin-grub-menu (1.2) unstable; urgency=medium
+
+  * Keep GRUB kernel and initial ramdisk loading messages enabled when the
+    patched 10_linux generator is rebuilt.
+  * Make the generator patch idempotent and validate supported quiet_boot
+    values before applying it.
+
+ -- m4dm4x1337 <madmax@example.invalid>  Wed, 09 Dec 2026 18:22:43 +0100
+
 initramfs-admin-grub-menu (1.1) unstable; urgency=medium
 
   * Add GRUB entries for server, initramfs-admin, recovery, rescue, and
